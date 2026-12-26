@@ -1,0 +1,3 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+<parent><groupId>mitra</groupId><artifactId>mitraai</artifactId><version>1.0</version></parent><artifactId>auth-service</artifactId>
+<build><finalName>app</finalName><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build></project>

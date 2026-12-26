@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MitraAI</title>
+<style>
+:root{color-scheme:dark}body{margin:0 auto;max-width:720px;padding:12px;background:#14121f;color:#f3effa;font:16px system-ui,sans-serif}
+input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #453d66;background:#221e35;color:inherit}button{cursor:pointer}
+form{display:flex;gap:8px;flex-wrap:wrap}form input{flex:1;min-width:0}
+.card{display:flex;gap:12px;width:100%;text-align:left;margin-top:8px}.av{font-size:22px;width:44px;height:44px;border-radius:50%;background:#e8a33d;color:#14121f;display:grid;place-items:center;flex:none}
+#log{height:65vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0}.m{padding:8px 12px;border-radius:14px;max-width:80%;background:#2b2643;white-space:pre-wrap;align-self:flex-start}
+.user{align-self:flex-end;background:#5b3fa8}small{display:block;opacity:.65;font-size:12px}[hidden]{display:none!important}#err{color:#ff9c9c}
+</style>
+<h1>MitraAI</h1><p><small>Fictional AI characters, not real people.</small></p><p id="err" role="alert"></p>
+<form id="auth" hidden><input id="u" placeholder="Username" required><input id="p" type="password" placeholder="Password (8+)" required><label><input id="adult" type="checkbox"> I am 18 or older</label><button value="login">Sign in</button><button value="register">Create account</button></form>
+<section id="home"><form id="find"><input id="q" placeholder="Who would you like to talk to?"><button>Search</button></form><div id="list"></div></section>
+<section id="room" hidden><button id="back">Back</button> <button id="clear">Delete chat</button> <b id="who"></b><div id="log"></div><small id="typing" hidden>Typing…</small><form id="send"><input id="t" placeholder="Message" maxlength="2000"><button>Send</button></form></section>
+<style>#list{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#list button{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;min-height:180px;margin:0;border:0;color:#fff;background:linear-gradient(160deg,#8b3fa8,#1d1233)}#list button:nth-child(4n+2){background:linear-gradient(160deg,#2f7fc4,#101c33)}#list button:nth-child(4n+3){background:linear-gradient(160deg,#b8742a,#2a170c)}#list button:nth-child(4n){background:linear-gradient(160deg,#1f8f7a,#0b2420)}#list .av{width:64px;height:64px;font-size:30px;margin:0 auto auto}</style>
+<script>
+const $=id=>document.getElementById(id);let all=[],cur,signed=false;
+async function api(url,method='GET',data){const r=await fetch(url,{method,headers:{'content-type':'application/json'},body:data&&JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+const run=fn=>async e=>{e?.preventDefault();$('err').textContent='';try{await fn(e)}catch(x){$('err').textContent=x.message}};
+const show=id=>['auth','home','room'].forEach(s=>$(s).hidden=s!==id);
+const el=(tag,cls,text)=>Object.assign(document.createElement(tag),{className:cls,textContent:text});
+function list(items){$('list').replaceChildren(...items.map(c=>{const b=el('button','card',''),i=el('span','',c.name+', '+c.age);i.append(el('small','',c.role+'. '+c.style));b.append(el('span','av',c.name[0]),i);b.onclick=run(()=>open_(c));return b}));if(!items.length)$('list').textContent='No match. Try other words.'}
+function bubble(m){const d=el('div','m '+m.role,m.content);d.append(el('small','',new Date(m.at||Date.now()).toLocaleTimeString([],{timeStyle:'short'})));$('log').append(d);$('log').scrollTop=1e9;return d}
+async function open_(c){if(!signed)return show('auth');const h=await api('/api/chat/'+c.id);cur=c;$('who').textContent=c.name;$('log').replaceChildren();$('typing').hidden=true;show('room');bubble({role:'assistant',content:c.greeting,at:h[0]?.at});h.forEach(bubble)}
+$('auth').onsubmit=run(async e=>{await api('/api/'+e.submitter.value,'POST',{username:$('u').value,password:$('p').value,adult:$('adult').checked});signed=true;show('home')});
+$('find').onsubmit=run(async()=>{if(!$('q').value.trim())return list(all);$('list').textContent='Searching…';try{const {ids}=await api('/api/search','POST',{q:$('q').value});list(ids.map(i=>all.find(c=>c.id===i)))}catch(x){list(all);throw x}});
+$('send').onsubmit=run(async()=>{const text=$('t').value.trim(),c=cur;if(!text||!$('typing').hidden)return;const mine=bubble({role:'user',content:text});$('t').value='';$('typing').hidden=false;
+try{const {reply}=await api('/api/chat/'+c.id,'POST',{text});if(cur===c)bubble({role:'assistant',content:reply})}catch(x){mine.remove();$('t').value=text;throw Error(x.message+' Your message is still in the box.')}finally{$('typing').hidden=true}});
+$('back').onclick=()=>{cur=null;show('home')};
+$('clear').onclick=run(async()=>{await api('/api/chat/'+cur.id,'DELETE');await open_(cur)});
+api('/api/characters').then(x=>{all=x;list(all)});
+</script>
